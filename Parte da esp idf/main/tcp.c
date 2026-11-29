@@ -24,10 +24,6 @@ static atomic_bool mqtt_conectado = false;
 // Topico que o Node-RED ira receber
 #define MQTT_TOPICO "/topic/GPS0"
 
-
-// ============================================
-// EVENTOS MQTT
-// ============================================
 static void mqtt_event_handler(
     void *handler_args,
     esp_event_base_t base,
@@ -67,10 +63,8 @@ static void mqtt_event_handler(
     }
 }
 
-
-// ============================================
 // INICIAR WIFI E MQTT
-// ============================================
+
 void mqtt_start(void)
 {
     ESP_LOGI(TAG, "Iniciando Wi-Fi...");
@@ -123,12 +117,14 @@ void mqtt_start(void)
     ESP_LOGI(TAG, "Cliente MQTT iniciado");
 }
 
-
-// ============================================
-// ENVIAR LEITURA AO APERTAR O BOTAO
-// ============================================
-bool mqtt_enviar_leitura(float pressao, float temperatura)
+bool mqtt_enviar_leitura(
+    float pressao,
+    float temperatura,
+    float pressao_bme,
+    float temperatura_bme,
+    bool bme_valido)
 {
+    // VERIFICAR CONEXAO MQTT
     if (mqtt_client == NULL ||
         !atomic_load(&mqtt_conectado))
     {
@@ -140,24 +136,50 @@ bool mqtt_enviar_leitura(float pressao, float temperatura)
         return false;
     }
 
-    // Montar mensagem JSON
-    char mensagem[128];
+    // MONTAR MENSAGEM JSON
+    char mensagem[192];
+    int tamanho;
 
-    int tamanho = snprintf(
-        mensagem,
-        sizeof(mensagem),
-        "{\"pressao\":%.1f,\"temperatura\":%.1f}",
-        pressao,
-        temperatura
-    );
+    if (bme_valido)
+    {
+        // OS DOIS SENSORES DISPONIVEIS
+        tamanho = snprintf(
+            mensagem,
+            sizeof(mensagem),
+            "{\"pressao\":%.1f,"
+            "\"temperatura\":%.1f,"
+            "\"pressao_bme\":%.1f,"
+            "\"temperatura_bme\":%.1f}",
+            pressao,
+            temperatura,
+            pressao_bme,
+            temperatura_bme
+        );
+    }
+    else
+    {
+        // SEGUNDO SENSOR SEM LEITURA VALIDA
+        tamanho = snprintf(
+            mensagem,
+            sizeof(mensagem),
+            "{\"pressao\":%.1f,"
+            "\"temperatura\":%.1f,"
+            "\"pressao_bme\":null,"
+            "\"temperatura_bme\":null}",
+            pressao,
+            temperatura
+        );
+    }
 
-    if (tamanho < 0 || tamanho >= (int)sizeof(mensagem))
+    // VERIFICAR JSON
+    if (tamanho < 0 ||
+        tamanho >= (int)sizeof(mensagem))
     {
         ESP_LOGE(TAG, "Erro ao montar JSON");
         return false;
     }
 
-    // Colocar mensagem na fila de envio MQTT
+    // COLOCAR MENSAGEM NA FILA MQTT
     int msg_id = esp_mqtt_client_enqueue(
         mqtt_client,
         MQTT_TOPICO,

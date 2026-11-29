@@ -1,0 +1,140 @@
+[
+    {
+        "id": "b02fa07905eab5c5",
+        "type": "tab",
+        "label": "Fluxo 2",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "71eda0b552db433a",
+        "type": "mqtt in",
+        "z": "b02fa07905eab5c5",
+        "name": "",
+        "topic": "/topic/GPS0",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ee397b09666edd88",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 390,
+        "y": 420,
+        "wires": [
+            [
+                "3e3687359d3a6436",
+                "eb57737f587e7bb3"
+            ]
+        ]
+    },
+    {
+        "id": "3e3687359d3a6436",
+        "type": "debug",
+        "z": "b02fa07905eab5c5",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 600,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "eb57737f587e7bb3",
+        "type": "function",
+        "z": "b02fa07905eab5c5",
+        "name": "function 1",
+        "func": "\n// ============================================================\n// CONFIGURACAO CALLMEBOT\n// ============================================================\n\n// Numero com DDI + DDD + telefone, somente digitos\nconst telefone = \"5511987039785\";\n\n// Sua API Key do CallMeBot\nconst apiKey = \"3019713\";\n\n// ============================================================\n// RECEBER OS DADOS MQTT DO ESP32\n// ============================================================\n\nlet dados = msg.payload;\n\n// Converter JSON caso a mensagem chegue como texto\nif (typeof dados === \"string\") {\n    try {\n        dados = JSON.parse(dados);\n    } catch (erro) {\n        node.error(\"JSON MQTT invalido\", msg);\n        return null;\n    }\n}\n\n// ============================================================\n// VERIFICAR AS LEITURAS DO SMP3011\n// ============================================================\n\nif (!dados ||\n    dados.pressao == null ||\n    dados.temperatura == null) {\n\n    node.error(\"Dados do SMP3011 ausentes\", msg);\n    return null;\n}\n\n// ============================================================\n// VERIFICAR AS LEITURAS DO BMP280 / BME280\n// ============================================================\n\nconst bmeValido =\n    dados.pressao_bme != null &&\n    dados.temperatura_bme != null;\n\n// ============================================================\n// MONTAR O TEXTO DO BME280\n// ============================================================\n\nconst textoBme = bmeValido\n    ? \"BME P: \" + dados.pressao_bme + \" kPa\\n\" +\n      \"BME T: \" + dados.temperatura_bme + \" °C\\n\"\n    : \"BME P: indisponivel\\n\" +\n      \"BME T: indisponivel\\n\";\n\n// ============================================================\n// MONTAR MENSAGEM WHATSAPP\n// ============================================================\n\nconst texto =\n    \"*Leituras do ESP32*\\n\\n\" +\n\n    \"*SMP3011*\\n\" +\n    \"SMP P: \" + dados.pressao + \" kPa\\n\" +\n    \"SMP T: \" + dados.temperatura + \" °C\\n\\n\" +\n\n    \"*BMP280 / BME280*\\n\" +\n    textoBme + \"\\n\" +\n\n    \"Leitura enviada pelo botao GPIO 27.\";\n\n// ============================================================\n// CODIFICAR O TEXTO PARA A URL\n// ============================================================\n\nconst mensagem = encodeURIComponent(texto);\n\n// ============================================================\n// MONTAR URL DO CALLMEBOT\n// ============================================================\n\nmsg.url =\n    \"https://api.callmebot.com/whatsapp.php\" +\n    \"?phone=\" + encodeURIComponent(telefone) +\n    \"&text=\" + mensagem +\n    \"&apikey=\" + encodeURIComponent(apiKey);\n\n// ============================================================\n// CONFIGURAR REQUISICAO HTTP\n// ============================================================\n\nmsg.method = \"GET\";\n\n// Remover o payload MQTT antigo\ndelete msg.payload;\n\n// ============================================================\n// ENVIAR PARA O NO HTTP REQUEST\n// ============================================================\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 600,
+        "y": 340,
+        "wires": [
+            [
+                "d319003a1b2892c8"
+            ]
+        ]
+    },
+    {
+        "id": "d319003a1b2892c8",
+        "type": "http request",
+        "z": "b02fa07905eab5c5",
+        "name": "",
+        "method": "GET",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 800,
+        "y": 340,
+        "wires": [
+            [
+                "e9d1709eeaee0f03"
+            ]
+        ]
+    },
+    {
+        "id": "e9d1709eeaee0f03",
+        "type": "debug",
+        "z": "b02fa07905eab5c5",
+        "name": "debug 2",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1000,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "ee397b09666edd88",
+        "type": "mqtt-broker",
+        "name": "ESP32",
+        "broker": "broker.emqx.io",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    }
+]
